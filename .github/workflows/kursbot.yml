@@ -1,0 +1,71 @@
+name: Kurs AI Bot
+on:
+  schedule:
+    # 10:00 по Москве (UTC+3) = 07:00 UTC. Ровно один пост в день.
+    # ВАЖНО: GitHub отключает scheduled-воркфлоу после 60 дней без коммитов
+    # в публичном репозитории ("disabled_inactivity"). Коммиты state ниже это покрывают.
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: kurs-ai-bot
+  cancel-in-progress: false
+
+jobs:
+  post-daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Publish daily post
+        env:
+          KURS_BOT_TOKEN: ${{ secrets.KURS_BOT_TOKEN }}
+          KURS_CHANNEL_ID: '@kurs_ai74'
+          KURS_POST_TIME: '10:00'
+          KURS_TZ: Europe/Moscow
+        # --once: один пост, без polling; при уже опубликованном сегодня — выход 0
+        run: python kurs_bot.py --once
+
+      - name: Commit state
+        if: always()
+        run: |
+          set +e
+          git config user.name "ainovostiru-bot"
+          git config user.email "bot@users.noreply.github.com"
+          STATE=$(cat kurs_state.json)
+          git add kurs_state.json
+          if git diff --staged --quiet; then
+            echo "state unchanged"
+            exit 0
+          fi
+          git commit -m "kurs: update post state" >/dev/null
+          for attempt in 1 2 3 4; do
+            if git push; then
+              echo "state pushed on attempt $attempt"
+              exit 0
+            fi
+            echo "push attempt $attempt rejected, rebasing onto origin/main"
+            git rebase --abort >/dev/null 2>&1
+            git fetch origin >/dev/null 2>&1
+            git reset --hard origin/main >/dev/null 2>&1
+            printf '%s\n' "$STATE" > kurs_state.json
+            git add kurs_state.json
+            if git diff --staged --quiet; then
+              echo "nothing left to commit"
+              exit 0
+            fi
+            git commit -m "kurs: update post state" >/dev/null
+          done
+          echo "could not push state, the next run will use the repository state"
+          exit 0
