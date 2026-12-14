@@ -25,11 +25,33 @@ KURS_TZ=Europe/Moscow     # часовой пояс
 KURS_ADMIN_IDS=           # кто может делать /post (пусто = все)
 ```
 
-## Запуск
+## Публикация: GitHub Actions (основной режим)
+
+Посты ставит **GitHub Actions** — `.github/workflows/kursbot.yml`:
+cron `0 7 * * *` = **10:00 по Москве** (UTC+3), один пост в день, работает
+даже когда компьютер выключен (как остальные боты проекта).
+
+- Секрет `KURS_BOT_TOKEN` задан в настройках репозитория
+  (Settings → Secrets and variables → Actions).
+- Шаг `python kurs_bot.py --once` — одна публикация без polling; если пост
+  за сегодня уже ушёл, выход 0 без дубля.
+- После прогона `kurs_state.json` коммитится в репозиторий — состояние
+  переживает любые перезапуски.
+- Ручной запуск: Actions → Kurs AI Bot → Run workflow.
+
+⚠️ GitHub отключает scheduled-воркфлоу после 60 дней без коммитов в
+публичном репозитории — коммиты state и dzen-ленты это покрывают.
+
+## Локальный режим (опционально, отключён)
+
+Локальный бот дублёровать публикации не должен — он остановлен и
+автозапуск снят. Если когда-нибудь понадобится вернуть локальный режим
+(вместе с GitHub одновременно НЕ запускать — будут дубли):
 
 ```bat
-python kurs_bot.py           # бот работает: long polling + ежедневный пост
+python kurs_bot.py           # long polling + ежедневный пост в 10:00 MSK
 python kurs_bot.py --test    # отправить один тестовый пост и выйти
+python kurs_bot.py --once    # одна публикация (режим GitHub Actions)
 ```
 
 Фоновый запуск с логом: `run_kurs.bat`.
@@ -37,8 +59,6 @@ python kurs_bot.py --test    # отправить один тестовый по
 ключе реестра `HKCU\...\Run`, **права администратора не нужны**.
 Удаление автозапуска:
 `reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "KURS AI Bot" /f`.
-Возможна и задача планировщика (от администратора):
-`schtasks /create /tn "KURS AI Bot" /tr "cmd.exe /c C:\AINOVOSTIRU\run_kurs.bat" /sc onlogon /delay 0001:00 /f`.
 
 ## Команды боту в личке
 
