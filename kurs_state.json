@@ -1,5 +1,9 @@
 {
-  "index": 10,
-  "last_date": "2026-12-22",
-  "total_sent": 10
+  "index": 12,
+  "last_date": "2026-12-23",
+  "total_sent": 12,
+  "slots": [
+    "10:00",
+    "15:00"
+  ]
 }
