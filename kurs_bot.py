@@ -268,6 +268,16 @@ def main():
         if state.get("last_date") == today:
             logger.info("Сегодня пост уже опубликован (%s) — пропуск", today)
             return 0
+        # Ночь: запуск мог прийти с большой задержкой от GitHub — не публикуем,
+        # пост уйдёт в ближайший дневной запуск (state не трогаем).
+        if not config.posting_window_open():
+            logger.info(
+                "Вне окна публикации %02d:00-%02d:00 %s — пропуск",
+                config.QUIET_HOURS_START,
+                config.QUIET_HOURS_END,
+                config.QUIET_HOURS_TZ,
+            )
+            return 0
 
         async def _once():
             app = build_app()

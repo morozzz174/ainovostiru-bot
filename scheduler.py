@@ -138,6 +138,16 @@ def _queue_to_dzen(article: Article, image_buf) -> None:
 
 
 async def run_once(bot: Bot, storage: Storage) -> dict:
+    # Ночь: GitHub мог принести дневной крон с многичасовой задержкой.
+    # Публиковать нельзя — подписчики отключают уведомления от ночных постов.
+    if not config.posting_window_open():
+        logger.info(
+            "Quiet hours (%02d:00-%02d:00 %s): run skipped, no posts",
+            config.QUIET_HOURS_START,
+            config.QUIET_HOURS_END,
+            config.QUIET_HOURS_TZ,
+        )
+        return {"collected": 0, "new": 0, "posted": 0, "quiet_hours": True}
     logger.info("=== Starting news collection ===")
 
     all_articles = collect_news()
@@ -177,6 +187,10 @@ async def run_once(bot: Bot, storage: Storage) -> dict:
     skipped_story = 0
     for article in pool:
         if posted >= config.MAX_POSTS_PER_RUN:
+            break
+        # Окно могло закрыться между постами (пауза POST_DELAY_SECONDS).
+        if not config.posting_window_open():
+            logger.info("Quiet hours began mid-run — stopping after %d posts", posted)
             break
         try:
             if storage.is_duplicate_title(article.title):

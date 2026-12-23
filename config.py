@@ -29,6 +29,30 @@ POSTS_PER_DAY = int(os.getenv("POSTS_PER_DAY", "0"))
 # Пусто = локальное время машины. Пример: Europe/Moscow
 POST_TIMEZONE = os.getenv("POST_TIMEZONE", "").strip()
 
+# Тихие часы: вне этого окна бот не публикует вообще.
+# GitHub доставляет schedule-события с задержкой до нескольких часов,
+# поэтому дневной крон может прийти ночью — без окна посты уходили
+# в 00:00-04:00, и подписчики отключали уведомления.
+# Окно задано в часах по QUIET_HOURS_TZ (по умолчанию Челябинск, UTC+5).
+QUIET_HOURS_START = int(os.getenv("QUIET_HOURS_START", "12"))
+QUIET_HOURS_END = int(os.getenv("QUIET_HOURS_END", "22"))
+QUIET_HOURS_TZ = os.getenv("QUIET_HOURS_TZ", "Asia/Yekaterinburg").strip()
+
+
+def posting_window_open() -> bool:
+    """True, если сейчас разрешена публикация: 12:00-22:00 по QUIET_HOURS_TZ."""
+    try:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        now = datetime.now(ZoneInfo(QUIET_HOURS_TZ))
+    except Exception:
+        # Нет tzdata (Windows) или неверный пояс — берём локальное время.
+        from datetime import datetime
+
+        now = datetime.now()
+    return QUIET_HOURS_START <= now.hour < QUIET_HOURS_END
+
 THEME = os.getenv("THEME", "ai")
 BRAND_NAME = os.getenv("BRAND_NAME", "AINOVOSTI.RU")
 POST_MODE = os.getenv("POST_MODE", "mixed")

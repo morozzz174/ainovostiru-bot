@@ -29,6 +29,10 @@ async def main() -> int:
         storage = Storage(config.DATABASE_PATH)
         result = await run_once(bot, storage)
         logger.info("SUMMARY %s", result)
+        if result.get("quiet_hours"):
+            # Ночные часы — штатный пропуск, а не ошибка сбора.
+            logger.info("Quiet hours: run skipped (not an error)")
+            return 0
         if "--strict" in sys.argv and (result["collected"] == 0 or result["posted"] == 0):
             logger.error("Strict mode: nothing posted (collected=%d, posted=%d)", result["collected"], result["posted"])
             return 1
